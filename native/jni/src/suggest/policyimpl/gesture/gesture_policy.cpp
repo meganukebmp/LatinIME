@@ -59,7 +59,9 @@ class GlideTraversal final : public Traversal {
     }
     ProximityType getProximityType(const DicTraverseSession *session, const DicNode *parent,
             const DicNode *child) const override {
-        if (child->canBeIntentionalOmission()) return MATCH_CHAR;
+        if (child->canBeIntentionalOmission()
+                || session->getProximityInfo()->getKeyIndexOf(child->getNodeCodePoint())
+                        == NOT_AN_INDEX) return MATCH_CHAR;
         return session->getProximityTypeG(parent, child->getNodeCodePoint());
     }
     bool needsToTraverseAllUserInput() const override { return false; }
