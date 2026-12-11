@@ -6,6 +6,7 @@ import android.app.Instrumentation;
 import android.content.Context;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Process;
 import android.util.Log;
 import com.android.inputmethod.keyboard.ProximityInfo;
 import java.io.File;
@@ -92,8 +93,12 @@ public final class Replay extends Instrumentation {
         }
     }
 
+    private static String processAbi() {
+        return (Process.is64Bit() ? Build.SUPPORTED_64_BIT_ABIS : Build.SUPPORTED_32_BIT_ABIS)[0];
+    }
+
     private JSONObject runReplay(File dictFile) throws Exception {
-        System.loadLibrary("arm64-v8a".equals(Build.SUPPORTED_ABIS[0])
+        System.loadLibrary(processAbi().startsWith("arm")
                 ? "jni_latinimegoogle" : "jni_unbundled_latinimegoogle");
         Log.i(TAG, "library loaded and JNI_OnLoad completed");
         if (contextOnly) return replayContext();
@@ -175,7 +180,7 @@ public final class Replay extends Instrumentation {
                     replayGlides(runs, dict, proximity, dictFile.length());
                 }
                 return new JSONObject().put("fingerprint", Build.FINGERPRINT)
-                        .put("abi", Build.SUPPORTED_ABIS[0]).put("dictionary", "main_en.dict")
+                        .put("abi", processAbi()).put("dictionary", "main_en.dict")
                         .put("dictionaryFormat", format).put("wordProbability", probability)
                         .put("unwritten", UNWRITTEN).put("layout", layout).put("runs", runs);
             } finally {
@@ -231,7 +236,7 @@ public final class Replay extends Instrumentation {
                 throw new IllegalStateException("expected only 'the' to boost cat");
             }
             return new JSONObject().put("fingerprint", Build.FINGERPRINT)
-                    .put("abi", Build.SUPPORTED_ABIS[0]).put("dictionary", "context-fixture")
+                    .put("abi", processAbi()).put("dictionary", "context-fixture")
                     .put("dictionaryFormat", format).put("wordProbability", unigram)
                     .put("bigramProbability", bigram).put("unwritten", UNWRITTEN)
                     .put("layout", layout).put("runs", runs);
@@ -285,7 +290,7 @@ public final class Replay extends Instrumentation {
                 }
             }
             return new JSONObject().put("fingerprint", Build.FINGERPRINT)
-                    .put("abi", Build.SUPPORTED_ABIS[0]).put("dictionary", "accent-fixture")
+                    .put("abi", processAbi()).put("dictionary", "accent-fixture")
                     .put("dictionaryFormat", BinaryDictionary.getFormatVersionNative(dict))
                     .put("unwritten", UNWRITTEN).put("layout", layouts).put("runs", runs);
         } finally {
@@ -335,7 +340,7 @@ public final class Replay extends Instrumentation {
                 ProximityInfo.releaseProximityInfoNative(proximity);
             }
             return new JSONObject().put("fingerprint", Build.FINGERPRINT)
-                    .put("abi", Build.SUPPORTED_ABIS[0]).put("dictionary", "edge-fixture")
+                    .put("abi", processAbi()).put("dictionary", "edge-fixture")
                     .put("dictionaryFormat", BinaryDictionary.getFormatVersionNative(dict))
                     .put("unwritten", UNWRITTEN).put("layout", layout).put("runs", runs);
         } finally {

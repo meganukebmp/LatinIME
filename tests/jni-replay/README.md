@@ -25,11 +25,21 @@ debug-signed `replay.apk` containing the same library. The APK is an instrumenta
 harness, not an installable keyboard. The platform build uses the `libjni_latinime`
 module in `native/jni/Android.bp`.
 
-Set `REPLAY_ABI=arm64-v8a` to build for Android ARM64/API 28 instead. The library
-and packaged payload are named `libjni_latinimegoogle.so` for ARM64.
+Set `REPLAY_ABI` to select the Android API 28 target. Use a separate output
+directory for each ABI.
+
+| `REPLAY_ABI` | Library filename |
+|---|---|
+| `x86_64` (default), `x86` | `libjni_unbundled_latinimegoogle.so` |
+| `arm64-v8a`, `armeabi-v7a` | `libjni_latinimegoogle.so` |
+
+```bash
+REPLAY_ABI=armeabi-v7a bash tests/jni-replay/build.sh "$out/armeabi-v7a"
+REPLAY_ABI=x86 bash tests/jni-replay/build.sh "$out/x86"
+```
 
 To compare against a reference library for the same ABI, build a second APK
-using the same signing key. The reference is supplied locally:
+using the same `REPLAY_ABI` and signing key. The reference is supplied locally:
 
 ```bash
 bash tests/jni-replay/build.sh "$out/reference" /path/to/reference.so
@@ -87,6 +97,9 @@ for mode in full adaptive continuation repeated long multiword context accents e
         "$guest/main_en.dict" "$mode" > "$build/$mode.json"
 done
 ```
+
+For 32-bit builds, use `app_process32` on a guest that supports the target ABI.
+For x86 or x86-64, push `libjni_unbundled_latinimegoogle.so` instead.
 
 Compare the captures as above. Shell replay exercises the same JNI calls as
 instrumentation but does not check app installation.

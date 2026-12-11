@@ -3,7 +3,7 @@
 set -euo pipefail
 
 if (( $# < 1 || $# > 2 )); then
-    printf 'Usage: REPLAY_ABI=x86_64|arm64-v8a %s OUTPUT_DIR [REFERENCE_SO]\n' "$0" >&2
+    printf 'Usage: REPLAY_ABI=x86_64|x86|arm64-v8a|armeabi-v7a %s OUTPUT_DIR [REFERENCE_SO]\n' "$0" >&2
     exit 2
 fi
 src=$(realpath -- "$(dirname -- "$0")")
@@ -12,7 +12,9 @@ out=$1
 abi=${REPLAY_ABI:-x86_64}
 case "$abi" in
     x86_64) target=x86_64-linux-android; soname=libjni_unbundled_latinimegoogle.so ;;
+    x86) target=i686-linux-android; soname=libjni_unbundled_latinimegoogle.so ;;
     arm64-v8a) target=aarch64-linux-android; soname=libjni_latinimegoogle.so ;;
+    armeabi-v7a) target=armv7a-linux-androideabi; soname=libjni_latinimegoogle.so ;;
     *) printf 'Unsupported replay ABI: %s\n' "$abi" >&2; exit 2 ;;
 esac
 tools="$ANDROID_HOME/build-tools/35.0.0"
