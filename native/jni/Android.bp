@@ -117,6 +117,7 @@ cc_library {
     product_specific: true,
 
     sdk_version: "14",
+    cpp_std: "c++17",
     cflags: [
         "-Werror",
         "-Wall",
@@ -148,6 +149,7 @@ cc_library {
         "com_android_inputmethod_latin_BinaryDictionaryUtils.cpp",
         "com_android_inputmethod_latin_DicTraverseSession.cpp",
         "jni_common.cpp",
+        "src/suggest/policyimpl/gesture/gesture_policy.cpp",
 
         ":LATIN_IME_CORE_SRC_FILES",
     ],
@@ -159,6 +161,7 @@ cc_library {
             cflags: ["-mstackrealign"],
         },
         android: {
+            cflags: ["-ffp-contract=off"],
             stl: "libc++_static",
         },
         host: {

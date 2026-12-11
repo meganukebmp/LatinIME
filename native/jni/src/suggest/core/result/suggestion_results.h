@@ -18,6 +18,7 @@
 #define LATINIME_SUGGESTION_RESULTS_H
 
 #include <queue>
+#include <utility>
 #include <vector>
 
 #include "defines.h"
@@ -58,8 +59,28 @@ class SuggestionResults {
 
     const int mMaxSuggestionCount;
     float mWeightOfLangModelVsSpatialModel;
-    std::priority_queue<
-            SuggestedWord, std::vector<SuggestedWord>, SuggestedWord::Comparator> mSuggestedWords;
+    class ResultQueue : public std::priority_queue<
+            SuggestedWord, std::vector<SuggestedWord>, SuggestedWord::Comparator> {
+     public:
+        void pop() {
+            // Legacy libc++ selects the right child on ties and stops on an equal parent.
+            const size_t remaining = c.size() - 1;
+            if (remaining > 0) {
+                auto last = std::move(c.back());
+                size_t parent = 0;
+                while (parent < remaining / 2) {
+                    size_t child = 2 * parent + 1;
+                    if (child + 1 < remaining && !comp(c[child + 1], c[child])) ++child;
+                    if (!comp(last, c[child])) break;
+                    c[parent] = std::move(c[child]);
+                    parent = child;
+                }
+                c[parent] = std::move(last);
+            }
+            c.pop_back();
+        }
+    };
+    ResultQueue mSuggestedWords;
 };
 } // namespace latinime
 #endif // LATINIME_SUGGESTION_RESULTS_H
