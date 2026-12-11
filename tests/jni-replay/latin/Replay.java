@@ -40,20 +40,31 @@ public final class Replay extends Instrumentation {
 
     @Override public void onCreate(Bundle args) {
         super.onCreate(args);
-        tapOnly = args != null && "tap".equals(args.getString("mode"));
-        explicitOnly = args != null && "explicit".equals(args.getString("mode"));
-        adaptiveOnly = args != null && "adaptive".equals(args.getString("mode"));
-        continuationOnly = args != null && "continuation".equals(args.getString("mode"));
-        repeatedOnly = args != null && "repeated".equals(args.getString("mode"));
-        longOnly = args != null && "long".equals(args.getString("mode"));
-        multiwordOnly = args != null && "multiword".equals(args.getString("mode"));
-        contextOnly = args != null && "context".equals(args.getString("mode"));
-        accentsOnly = args != null && "accents".equals(args.getString("mode"));
-        edgesOnly = args != null && "edges".equals(args.getString("mode"));
-        pointersOnly = args != null && "pointers".equals(args.getString("mode"));
-        corpusOnly = args != null && "corpus".equals(args.getString("mode"));
-        combinedOnly = args != null && "combined".equals(args.getString("mode"));
+        setMode(args == null ? null : args.getString("mode"));
         start();
+    }
+
+    private void setMode(String mode) {
+        tapOnly = "tap".equals(mode);
+        explicitOnly = "explicit".equals(mode);
+        adaptiveOnly = "adaptive".equals(mode);
+        continuationOnly = "continuation".equals(mode);
+        repeatedOnly = "repeated".equals(mode);
+        longOnly = "long".equals(mode);
+        multiwordOnly = "multiword".equals(mode);
+        contextOnly = "context".equals(mode);
+        accentsOnly = "accents".equals(mode);
+        edgesOnly = "edges".equals(mode);
+        pointersOnly = "pointers".equals(mode);
+        corpusOnly = "corpus".equals(mode);
+        combinedOnly = "combined".equals(mode);
+    }
+
+    public static void main(String[] args) throws Exception {
+        if (args.length != 2) throw new IllegalArgumentException("Expected dictionary path and mode");
+        Replay replay = new Replay();
+        replay.setMode(args[1]);
+        System.out.println(replay.runReplay(new File(args[0])).toString(2));
     }
 
     @Override public void onStart() {
@@ -62,7 +73,13 @@ public final class Replay extends Instrumentation {
             Context context = getTargetContext();
             File capture = new File(context.getFilesDir(), "capture.json");
             if (capture.exists() && !capture.delete()) throw new IllegalStateException("old capture");
-            JSONObject result = runReplay(context);
+            File dictFile = new File(context.getFilesDir(), "main_en.dict");
+            try (InputStream input = context.getAssets().open("main_en.dict");
+                 FileOutputStream output = new FileOutputStream(dictFile)) {
+                byte[] buffer = new byte[16384];
+                for (int n; (n = input.read(buffer)) != -1; ) output.write(buffer, 0, n);
+            }
+            JSONObject result = runReplay(dictFile);
             try (FileOutputStream stream = new FileOutputStream(capture)) {
                 stream.write((result.toString(2) + "\n").getBytes(StandardCharsets.UTF_8));
             }
@@ -75,18 +92,13 @@ public final class Replay extends Instrumentation {
         }
     }
 
-    private JSONObject runReplay(Context context) throws Exception {
-        System.loadLibrary("jni_unbundled_latinimegoogle");
+    private JSONObject runReplay(File dictFile) throws Exception {
+        System.loadLibrary("arm64-v8a".equals(Build.SUPPORTED_ABIS[0])
+                ? "jni_latinimegoogle" : "jni_unbundled_latinimegoogle");
         Log.i(TAG, "library loaded and JNI_OnLoad completed");
         if (contextOnly) return replayContext();
         if (accentsOnly) return replayAccents();
         if (edgesOnly) return replayEdges();
-        File dictFile = new File(context.getFilesDir(), "main_en.dict");
-        try (InputStream input = context.getAssets().open("main_en.dict");
-             FileOutputStream output = new FileOutputStream(dictFile)) {
-            byte[] buffer = new byte[16384];
-            for (int n; (n = input.read(buffer)) != -1; ) output.write(buffer, 0, n);
-        }
         long dict = BinaryDictionary.openNative(dictFile.getPath(), 0, dictFile.length(), false);
         if (dict == 0) throw new IllegalStateException("openNative returned zero");
         try {

@@ -25,8 +25,11 @@ debug-signed `replay.apk` containing the same library. The APK is an instrumenta
 harness, not an installable keyboard. The platform build uses the `libjni_latinime`
 module in `native/jni/Android.bp`.
 
-To compare against a reference Android x86-64 library, build a second APK using
-the same signing key. The reference is supplied locally:
+Set `REPLAY_ABI=arm64-v8a` to build for Android ARM64/API 28 instead. The library
+and packaged payload are named `libjni_latinimegoogle.so` for ARM64.
+
+To compare against a reference library for the same ABI, build a second APK
+using the same signing key. The reference is supplied locally:
 
 ```bash
 bash tests/jni-replay/build.sh "$out/reference" /path/to/reference.so
@@ -34,8 +37,8 @@ bash tests/jni-replay/build.sh "$out/reference" /path/to/reference.so
 
 ## Run and compare
 
-Use the same Android x86-64 API 28 device or emulator for both APKs. With the
-reference and replacement APKs built as above:
+Use the same Android API 28 device or emulator, with the same ABI, for both APKs.
+With the reference and replacement APKs built as above:
 
 ```bash
 set -e
@@ -60,5 +63,30 @@ done
 The 12 modes contain 197 calls, including tap controls. `corpus` varies path
 shape, sampling density, and timing for 16 words. `combined` covers two-pointer
 handoffs and interleaving, streamed and fresh sessions, and space-aware phrase
-decoding. This verifies parity on the generated fixtures, not on all gestures or
-host apps. ARM64 runtime and full platform builds are not covered by this check.
+decoding. This checks the generated fixtures; it does not cover every gesture,
+host app, or the full platform build.
+
+## Shell replay
+
+On an ARM64 Android guest with working ADB and ART, the same suites can run even
+if the package manager is unavailable. From the LatinIME repo root, for one
+ARM64 build (repeat for the reference and replacement):
+
+```bash
+set -e
+build="$out/replacement"
+guest=/data/local/tmp/latinime-replacement
+unzip -p "$build/replay.apk" classes.dex > "$build/classes.dex"
+unzip -p "$build/replay.apk" assets/main_en.dict > "$build/main_en.dict"
+adb shell mkdir -p "$guest"
+adb push "$build/classes.dex" "$build/main_en.dict" \
+    "$build/libjni_latinimegoogle.so" "$guest/"
+for mode in full adaptive continuation repeated long multiword context accents edges pointers corpus combined; do
+    adb exec-out env "LD_LIBRARY_PATH=$guest" "CLASSPATH=$guest/classes.dex" \
+        app_process64 /system/bin com.android.inputmethod.latin.Replay \
+        "$guest/main_en.dict" "$mode" > "$build/$mode.json"
+done
+```
+
+Compare the captures as above. Shell replay exercises the same JNI calls as
+instrumentation but does not check app installation.
